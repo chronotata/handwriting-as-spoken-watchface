@@ -63,10 +63,13 @@ module.exports = [
         messageKey: 'BwScheme',
         capabilities: ['BW'],
         label: 'Colours',
+        description:
+          'Black on white uses bolder strokes, which read better on this ' +
+          'screen. Change that under Fine tuning.',
         defaultValue: '0',
         options: [
           { label: 'White on black', value: '0' },
-          { label: 'Black on white', value: '1' }
+          { label: 'Black on white (bold)', value: '1' }
         ]
       },
       // Only does anything when the ink is darker than the paper. Light
@@ -94,26 +97,6 @@ module.exports = [
           { label: 'Light', value: '5' },
           { label: 'Medium', value: '10' },
           { label: 'Solid', value: '14' }
-        ]
-      },
-      // The black-and-white watches (Pebble 2 Duo, Pebble 2). Same key, so
-      // the watch side needs nothing new: Clay builds only the item whose
-      // capabilities match the watch, so exactly one of these two exists on
-      // any page. 1-bit has no levels - the outline is on or off - so two
-      // choices; 10 is "Bold" because it is at or over BW_BOLD_FROM.
-      // Requires @rebble/clay: pebble-clay 1.0.4 does not know flint.
-      {
-        type: 'select',
-        messageKey: 'StrokeWeight',
-        capabilities: ['BW'],
-        label: 'Stroke weight',
-        description:
-          'Only applies to black ink on white paper. Bold adds about half ' +
-          'a pixel to every stroke.',
-        defaultValue: '10',
-        options: [
-          { label: 'Regular', value: '0' },
-          { label: 'Bold', value: '10' }
         ]
       }
     ]
@@ -229,6 +212,34 @@ module.exports = [
           'on the right takes a typed number.<br><br>Anything that cannot ' +
           'affect what is currently on the watch is greyed out — the ' +
           'wording and date settings above decide which rows get drawn.'
+      },
+      // The black-and-white watches (Pebble 2 Duo, Pebble 2): stroke weight
+      // lives HERE, collapsed, rather than up with the colours. The two
+      // colour schemes already come with the weight that suits them - white
+      // on black never inks the outline, black on white defaults to Bold -
+      // so the main section is one choice, and this is only for someone who
+      // wants black on white at Regular. custom-clay.js collapses it with
+      // the sliders, by its id.
+      //
+      // Same key as the colour watches' control above, so the watch side
+      // needs nothing new: Clay builds only the item whose capabilities
+      // match the watch, so exactly one of the two exists on any page.
+      // 1-bit has no levels - the outline is on or off - so two choices;
+      // 10 is "Bold" because it is at or over BW_BOLD_FROM.
+      {
+        type: 'select',
+        messageKey: 'StrokeWeight',
+        id: 'bwStrokeWeight',
+        capabilities: ['BW'],
+        label: 'Black on white: stroke weight',
+        description:
+          'Bold adds about half a pixel to every stroke. White on black ' +
+          'always uses Regular.',
+        defaultValue: '10',
+        options: [
+          { label: 'Regular', value: '0' },
+          { label: 'Bold', value: '10' }
+        ]
       },
       // The two rounded modes draw the same phrase and differ only in where
       // the whole of it sits, so each gets its own lever and neither drags

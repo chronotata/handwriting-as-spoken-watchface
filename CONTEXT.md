@@ -810,7 +810,12 @@ Phases:
    white is never wanted): a `BwScheme` select (`BW` capability; 0 white on
    black, 1 black on white), appended as the last message key; the pickers
    carry `COLOR`. On B/W the watch maps it onto `paper`/`ink`, so storage and
-   `tint()` are unchanged. First emulator run: the face draws correctly on
+   `tint()` are unchanged. Then (maintainer's call) the B/W page was cut to
+   ONE choice up front - "White on black" / "Black on white (bold)", which
+   is exactly what the defaults already do - and the B/W stroke weight moved
+   into the collapsed Fine tuning section (id `bwStrokeWeight`, collapsed by
+   id in `custom-clay.js` because the by-type sweep only finds sliders;
+   covered by the clay test, proven by injection). First emulator run: the face draws correctly on
    flint (`flint-spike/flint-face-bow.png`). `pebble emu-app-config` could
    not save - Chrome blocks a public page from reaching the local emulator
    ("Private Network Access"); a browser policy, not the watchface. The
@@ -850,8 +855,12 @@ Phases:
    that comparison is a `cmp` and was not separately injected.
    `mock_sweep.py --bw [--bow]` renders 144x168 into `shots-mock*-bw*/`;
    Emery's 151 mock shots are byte-identical between the old and new script.
-   Still to do: `preview_offset.py`, `inspect_failures.py`, `sweep.sh`,
-   `check_shots.py` assume Emery; a `diorite` emulator check; RAM figures.
+   `diorite` emulator: correct (maintainer, Dec 2026). SDK memory report:
+   flint resources 39,648 B / 256 kB, RAM footprint 7,508 B / 64 kB, heap
+   free 58,028 B (the word cache holds a dozen 2-bit bitmaps of ~1 kB, so
+   there is ample room); Emery unchanged at 132,659 B resources, 123,572 B
+   heap free. Still to do: `preview_offset.py`, `inspect_failures.py`,
+   `sweep.sh`, `check_shots.py` assume Emery.
    Original plan: `run.sh` builds and sweeps once per platform; every
    check runs against the B/W numbers, the palette test gets a B/W version,
    new checks proved by injection. `mock_sweep.py`, `preview_offset.py`,

@@ -198,6 +198,11 @@ module.exports = function() {
       var list = (clayConfig.getItemsByType('slider') || []).slice();
       var help = clayConfig.getItemById('fineTuningHelp');
       if (help) { list.push(help); }
+      /* The black-and-white watches' stroke weight sits in this section
+       * too, but it is a select, so the by-type sweep would miss it. Only
+       * built on those watches; on the others it is simply absent. */
+      var bw = clayConfig.getItemById('bwStrokeWeight');
+      if (bw) { list.push(bw); }
       return list;
     }
 
