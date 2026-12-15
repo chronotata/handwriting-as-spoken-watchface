@@ -20,7 +20,9 @@ line. Read them before "simplifying" anything.
 
 **1. Generated files come from the maintainer's machine only.**
 `tools/tune.py` writes `src/c/geometry.h`, `tools/test/generated.h`,
-`resources/images/w_*.png` and the media list in `package.json`. It
+`resources/images/w_*.png` and the media list in `package.json` - and, for
+the black-and-white watches, `src/c/geometry_bw.h`,
+`tools/test/generated_bw.h` and `resources/images/w_*~bw.png`. It
 rasterises a TTF, and FreeType differs by a pixel between machines (the DATE
 box measures 28px on the maintainer's, 29px elsewhere). Do **not** run
 `tune.py` and leave its output in the tree from any other environment. Edit

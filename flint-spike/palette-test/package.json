@@ -1,0 +1,31 @@
+{
+  "name": "flint-palette-test",
+  "author": "chronotata",
+  "version": "0.1.0",
+  "keywords": ["pebble-app"],
+  "private": true,
+  "dependencies": {
+    "@rebble/clay": "^1.1.0"
+  },
+  "pebble": {
+    "displayName": "Flint palette test",
+    "uuid": "3f18a72c-d1cc-42eb-b9ac-8d3e49fa01e2",
+    "sdkVersion": "3",
+    "enableMultiJS": true,
+    "targetPlatforms": ["flint", "diorite"],
+    "watchapp": { "watchface": true },
+    "messageKeys": ["PaperColor", "InkColor", "BwOnly", "ColourOnly"],
+    "resources": {
+      "media": [
+        {
+          "type": "bitmap",
+          "name": "WORD",
+          "file": "images/word.png",
+          "memoryFormat": "2BitPalette",
+          "storageFormat": "pbi"
+        }
+      ]
+    },
+    "capabilities": ["configurable"]
+  }
+}

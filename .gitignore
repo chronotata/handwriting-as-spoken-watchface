@@ -36,3 +36,6 @@ shots-failure-inspect/
 
 # Before/after pictures of a config.h change, from tools/preview_offset.py.
 shots-offset-preview/
+
+# Phase 0 flint spike output (flint-spike/spike.py). Regenerated on demand.
+flint-spike/out/
