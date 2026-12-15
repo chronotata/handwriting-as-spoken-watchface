@@ -297,6 +297,13 @@ pebble-tool opens it in your desktop browser. Saving navigates to
 watchface as an AppMessage — the identical path to the phone, so
 `tuple_int()`, the clamps and the persistence are all exercised for real.
 
+**If Save fails with "The connection is blocked because it was initiated
+by a public page to connect to devices or servers on your local network"**,
+that is the browser (Chrome's Private Network Access rules) refusing to let
+the settings page reach the emulator on your own machine - not the
+watchface. Seen in Dec 2026. Test the settings page on a real watch
+instead.
+
 `pebble emu-app-config --help` lists the extra flags, including pointing at
 a local page instead of the generated one.
 
@@ -924,6 +931,7 @@ pebble install --emulator emery
 # 5. Look at it, back in the git folder.
 cd "$GIT"
 python3 tools/mock_sweep.py all --families   # placement: 2 seconds, no emulator
+python3 tools/mock_sweep.py all --families --bw   # the same, Pebble 2 Duo / Pebble 2
 tools/sweep.sh                          # the real display, on the emulator
                                         # (handles the sweep build itself -
                                         # do NOT call tools/date_sweep.sh)

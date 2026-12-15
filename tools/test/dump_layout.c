@@ -49,7 +49,11 @@
 #include <stdlib.h>
 #include <string.h>
 
+#if defined(PBL_BW)
+#include "generated_bw.h"
+#else
 #include "generated.h"
+#endif
 
 /* handwritten.c owns main(); this needs its own. Same trick as harness.c. */
 #define main watchface_main

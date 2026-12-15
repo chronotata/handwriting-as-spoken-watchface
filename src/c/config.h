@@ -302,6 +302,16 @@
 #define DEFAULT_STROKE_WEIGHT 10
 #define STROKE_WEIGHT_MAX 15
 
+/*
+ * The black-and-white watches have no levels to blend: the outline is
+ * either inked or not. Any weight from here up is "Bold" there, and below
+ * it "Regular". The phone offers Regular / Bold as 0 / 10, so the shared
+ * default of 10 means black on white is Bold out of the box, and white on
+ * black - which never inks the outline, on any screen - stays Regular.
+ * Chosen by eye on a real Pebble 2 Duo (flint-spike/README.md).
+ */
+#define BW_BOLD_FROM 3
+
 /* ---------------------------------------------------------------- */
 /* Animation                                                         */
 /* ---------------------------------------------------------------- */
@@ -392,3 +402,17 @@
  * tools/tune.py still renders it - the family boxes are measured from its
  * ink, and the pages drawn on ARE its images - it is simply not packaged.
  */
+
+/* ---------------------------------------------------------------- */
+/* The black-and-white watches                                       */
+/* ---------------------------------------------------------------- */
+
+/*
+ * Pebble 2 Duo (flint) and Pebble 2 (diorite): 144 x 168, one bit per pixel.
+ * config_bw.h #undefs and redefines every number above that has to differ
+ * on that screen. It is included LAST, and only there, so this file's own
+ * lines - and every tool that reads them - stay exactly Emery's.
+ */
+#if defined(PBL_BW)
+#include "config_bw.h"
+#endif

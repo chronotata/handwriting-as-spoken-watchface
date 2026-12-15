@@ -56,10 +56,16 @@
 #undef FONT_SIZE_DATE
 #define FONT_SIZE_DATE 17   /* 24 x 0.72 */
 /*
- * 15 x 0.72 is 11, and at 11px the ordinals cut from the existing ink were
- * illegible at every threshold in the Phase 0 mock-ups. Kept at the straight
- * scale for now; the fix is likely a redraw on its own template, a larger
- * size, or both - decided by eye once the date line is on the Duo.
+ * 15 x 0.72 is 11. At this size, in one bit per pixel, the cursive ordinals
+ * do not read - and neither do they at 13 or at Emery's full 15 (tried:
+ * flint-spike/out/ordinal-sizes.png). A 10-12px box with no grey edges is
+ * simply too few pixels for "th" in a script hand.
+ *
+ * LEFT AS-IS, deliberately (maintainer's decision, Dec 2026): the ordinal
+ * is decoration, and the day number beside it already says the date. Do
+ * not "fix" this by raising the size - that was tried and does not help.
+ * The options if it is ever revisited: drop the ordinal on B/W, redraw the
+ * four in a simpler upright hand, or set them on the baseline at DATE size.
  */
 #undef FONT_SIZE_ORD
 #define FONT_SIZE_ORD 11

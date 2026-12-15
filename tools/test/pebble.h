@@ -74,8 +74,27 @@ static inline GRect GRect_(int16_t x, int16_t y, int16_t w, int16_t h) {
 /* but never filled with pixels.                                     */
 /* ---------------------------------------------------------------- */
 
+typedef enum {
+  GBitmapFormat1Bit = 0,
+  GBitmapFormat8Bit,
+  GBitmapFormat1BitPalette,
+  GBitmapFormat2BitPalette,
+  GBitmapFormat4BitPalette,
+} GBitmapFormat;
+
+/* On a B/W build the stub's bitmaps hold a 2BitPalette, and every entry
+ * past the fourth is this sentinel - so a tint that runs off the end of the
+ * real palette is caught rather than silently harmless. */
+#define STUB_PAL_SENTINEL gcolor_make(3, 1, 2, 3)
+
+/* B/W only: when set, newly created bitmaps put white BEFORE black. The SDK
+ * reorders palettes in conversion, so tint_bw() must decode by colour; this
+ * is how the harness proves it does. */
+extern bool g_stub_bw_swap;
+
 typedef struct {
   GColor palette[16];
+  GBitmapFormat format;
   /* Which word this is. The real SDK does not keep it, but the
    * stub can, and tools/test/dump_layout.c needs to know WHICH
    * bitmap landed in each recorded rect - otherwise a caller has
@@ -88,6 +107,7 @@ typedef struct GContext GContext;
 GBitmap *gbitmap_create_with_resource(uint32_t resource_id);
 GBitmap *gbitmap_create_as_sub_bitmap(const GBitmap *base, GRect sub);
 GColor *gbitmap_get_palette(GBitmap *bmp);
+GBitmapFormat gbitmap_get_format(const GBitmap *bmp);
 void gbitmap_destroy(GBitmap *bmp);
 
 /* How many bitmaps are live right now - the harness asserts this stays
@@ -222,6 +242,7 @@ void app_message_open(uint32_t in, uint32_t out);
 #define MESSAGE_KEY_OffBlockFive 21
 #define MESSAGE_KEY_Typeface 22
 #define MESSAGE_KEY_OffPast 23
+#define MESSAGE_KEY_BwScheme 24
 
 /* ---------------------------------------------------------------- */
 /* Tick service and event loop                                       */

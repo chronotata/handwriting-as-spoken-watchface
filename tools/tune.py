@@ -860,7 +860,7 @@ def main():
                 orphans += 1
 
     pkg = json.loads(PACKAGE.read_text())
-    pkg["pebble"]["resources"]["media"] = media
+    pkg["pebble"]["resources"]["media"] = split_media_by_screen(media)
     PACKAGE.write_text(json.dumps(pkg, indent=2) + "\n")
 
     write_test_header(rendered, box, hand, font)
@@ -968,6 +968,54 @@ BW_KEYS = ["SCREEN_W", "SCREEN_H",
            "WRITE_SPEED"]
 
 BW_TAG = "~bw"
+
+
+# Which watches each half of the media list is for. See
+# split_media_by_screen().
+EMERY_PLATFORMS = ["emery"]
+BW_PLATFORMS = ["flint", "diorite"]
+
+
+def split_media_by_screen(media):
+    """Declare every word image twice: once per kind of screen.
+
+    The first B/W build failed with "H_FOUR: can't use more than two bits on
+    a black-and-white platform". A media entry's memoryFormat applies to
+    every platform it is built for, and Emery's words are 4BitPalette (16
+    levels) while a B/W platform accepts at most 2 bits. One entry cannot be
+    both.
+
+    So each word gets two entries with the SAME name: Emery's, exactly as it
+    always was plus "targetPlatforms": ["emery"], and a B/W one restricted to
+    flint and diorite with "memoryFormat": "2BitPalette". Same file name too:
+    the SDK resolves images/h_four.png to h_four~bw.png on a B/W platform by
+    its tag. Sharing a name across platforms is safe because the SDK drops
+    every entry not for the platform being built BEFORE it looks at names
+    (process_sdk_resources.py: is_in_target_platform, then append) - so each
+    platform sees each name once, and the C keeps one RESOURCE_ID per word.
+
+    The B/W entries go on the END. Emery's build skips them, so its list -
+    and therefore every resource id and byte it packs - is what it was.
+
+    Without config_bw.h there are no B/W images, and the list is returned
+    untouched.
+    """
+    if not CONFIG_BW.exists():
+        return media
+    emery, bw = [], []
+    for m in media:
+        if m.get("menuIcon"):
+            continue
+        e = dict(m)
+        e["targetPlatforms"] = list(EMERY_PLATFORMS)
+        emery.append(e)
+        b = dict(m)
+        b["memoryFormat"] = "2BitPalette"
+        b["targetPlatforms"] = list(BW_PLATFORMS)
+        bw.append(b)
+    # The launcher icon stays one shared entry, in the place it always had.
+    icon = [m for m in media if m.get("menuIcon")]
+    return emery + icon + bw
 
 
 def check_bw_overrides():

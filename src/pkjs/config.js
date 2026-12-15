@@ -36,9 +36,12 @@ module.exports = [
     type: 'section',
     items: [
       { type: 'heading', defaultValue: 'Colours' },
+      // The colour watches. The black-and-white ones get the single choice
+      // below instead: Clay builds only the items whose capabilities match.
       {
         type: 'color',
         messageKey: 'PaperColor',
+        capabilities: ['COLOR'],
         defaultValue: '000000',
         label: 'Paper',
         sunlight: true
@@ -46,9 +49,25 @@ module.exports = [
       {
         type: 'color',
         messageKey: 'InkColor',
+        capabilities: ['COLOR'],
         defaultValue: 'FFFFFF',
         label: 'Ink',
         sunlight: true
+      },
+      // Pebble 2 Duo and Pebble 2. One bit per pixel leaves two schemes
+      // worth having, so one choice rather than two pickers that could be
+      // set to white on white. The watch turns it into paper and ink.
+      // Values are the wire format: 0 white on black, 1 black on white.
+      {
+        type: 'select',
+        messageKey: 'BwScheme',
+        capabilities: ['BW'],
+        label: 'Colours',
+        defaultValue: '0',
+        options: [
+          { label: 'White on black', value: '0' },
+          { label: 'Black on white', value: '1' }
+        ]
       },
       // Only does anything when the ink is darker than the paper. Light
       // strokes bloom on this screen and dark ones do not, so dark-on-light
@@ -62,6 +81,7 @@ module.exports = [
       {
         type: 'select',
         messageKey: 'StrokeWeight',
+        capabilities: ['COLOR'],
         label: 'Stroke weight',
         description:
           'Only applies when the ink is darker than the paper — dark text ' +
@@ -74,6 +94,26 @@ module.exports = [
           { label: 'Light', value: '5' },
           { label: 'Medium', value: '10' },
           { label: 'Solid', value: '14' }
+        ]
+      },
+      // The black-and-white watches (Pebble 2 Duo, Pebble 2). Same key, so
+      // the watch side needs nothing new: Clay builds only the item whose
+      // capabilities match the watch, so exactly one of these two exists on
+      // any page. 1-bit has no levels - the outline is on or off - so two
+      // choices; 10 is "Bold" because it is at or over BW_BOLD_FROM.
+      // Requires @rebble/clay: pebble-clay 1.0.4 does not know flint.
+      {
+        type: 'select',
+        messageKey: 'StrokeWeight',
+        capabilities: ['BW'],
+        label: 'Stroke weight',
+        description:
+          'Only applies to black ink on white paper. Bold adds about half ' +
+          'a pixel to every stroke.',
+        defaultValue: '10',
+        options: [
+          { label: 'Regular', value: '0' },
+          { label: 'Bold', value: '10' }
         ]
       }
     ]

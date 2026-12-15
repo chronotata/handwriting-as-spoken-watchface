@@ -5,6 +5,7 @@
 #include <stdlib.h>
 
 static int s_live;
+bool g_stub_bw_swap = false;
 
 GBitmap *gbitmap_create_with_resource(uint32_t resource_id) {
   GBitmap *b = calloc(1, sizeof(GBitmap));
@@ -12,9 +13,25 @@ GBitmap *gbitmap_create_with_resource(uint32_t resource_id) {
   /* A plausible source palette: tune.py encodes level 0-15 as (level & 3) in
    * red and (level >> 2) in green, and tint() decodes it back. Reproducing it
    * here means tint() is exercised on realistic input rather than zeroes. */
+#if defined(PBL_BW)
+  /* What the SDK actually produced for a B/W word on the emulator
+   * (flint-spike/README.md): 2BitPalette, clear, black, white, clear. */
+  b->format = GBitmapFormat2BitPalette;
+  for (int i = 0; i < 16; i++) {
+    b->palette[i] = STUB_PAL_SENTINEL;
+  }
+  b->palette[0] = gcolor_make(0, 0, 0, 0);
+  b->palette[1] = g_stub_bw_swap ? gcolor_make(3, 3, 3, 3)
+                                 : gcolor_make(3, 0, 0, 0);
+  b->palette[2] = g_stub_bw_swap ? gcolor_make(3, 0, 0, 0)
+                                 : gcolor_make(3, 3, 3, 3);
+  b->palette[3] = gcolor_make(0, 0, 0, 0);
+#else
+  b->format = GBitmapFormat4BitPalette;
   for (int i = 0; i < 16; i++) {
     b->palette[i] = gcolor_make(3, (uint8_t)(i & 3), (uint8_t)(i >> 2), 0);
   }
+#endif
   s_live++;
   return b;
 }
@@ -30,6 +47,10 @@ GBitmap *gbitmap_create_as_sub_bitmap(const GBitmap *base, GRect sub) {
 }
 
 GColor *gbitmap_get_palette(GBitmap *bmp) { return bmp ? bmp->palette : NULL; }
+
+GBitmapFormat gbitmap_get_format(const GBitmap *bmp) {
+  return bmp ? bmp->format : GBitmapFormat1Bit;
+}
 
 void gbitmap_destroy(GBitmap *bmp) {
   if (bmp) {

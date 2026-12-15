@@ -788,17 +788,71 @@ Phases:
    `x~bw.png` as declared through `x.png`. **Verified:** Emery's
    `geometry.h`, `generated.h`, `package.json`, `index.json` and all 167
    images byte-identical old vs new tools on the same machine; `run.sh` 0
-   failures; each new guard proved by injection. The B/W media still declare
-   `4BitPalette` (shared entries); the first B/W build must confirm the SDK
-   packs the 3-colour `~bw` images under that.
-2. **Watch code.** `SCREEN_W`/`H` from `PBL_DISPLAY_WIDTH`/`HEIGHT`; a
+   failures; each new guard proved by injection. The first B/W build then failed:
+   "H_FOUR: can't use more than two bits on a black-and-white platform" - a
+   media entry's `memoryFormat` applies to every platform it builds for. So
+   `tune.py`'s `split_media_by_screen()` now declares every word twice under
+   the SAME name: Emery's entry unchanged plus `targetPlatforms: ["emery"]`,
+   and a B/W one (`2BitPalette`, `["flint", "diorite"]`) appended at the end.
+   Safe because the SDK drops entries not for the platform being built
+   before it looks at names (PebbleOS `process_sdk_resources.py`); Emery's
+   view of the list is identical to the old one, so its resource ids and
+   bytes do not move.
+2. **Watch code — written, awaiting first SDK build (Dec 2026).**
+   `config.h` ends by including `config_bw.h` under `PBL_BW`;
+   `handwritten.c` picks `geometry_bw.h` under `PBL_BW`; `tint()` hands B/W
+   bitmaps to `tint_bw()` (decode by colour, palette length from the
+   bitmap's format, outline inked only for dark ink and weight >=
+   `BW_BOLD_FROM`). Settings: `@rebble/clay` replaces `pebble-clay`; two
+   `StrokeWeight` selects with `COLOR` / `BW` capabilities (Clay builds only
+   the matching one). `targetPlatforms` gains `flint` and `diorite`.
+   B/W colours are ONE choice, not two pickers (maintainer's call: white on
+   white is never wanted): a `BwScheme` select (`BW` capability; 0 white on
+   black, 1 black on white), appended as the last message key; the pickers
+   carry `COLOR`. On B/W the watch maps it onto `paper`/`ink`, so storage and
+   `tint()` are unchanged. First emulator run: the face draws correctly on
+   flint (`flint-spike/flint-face-bow.png`). `pebble emu-app-config` could
+   not save - Chrome blocks a public page from reaching the local emulator
+   ("Private Network Access"); a browser policy, not the watchface. The
+   settings page is tested on the real watch instead. **Then on the real
+   Duo** (`flint-spike/duo-face-*.jpg`): both colour schemes, Regular and
+   Bold, both date formats and the worst-case four-row split all correct.
+   **Ordinals:** illegible at 11, 13 and 15px alike in one bit per pixel
+   (`flint-spike/out/ordinal-sizes.png`); **left as-is by the maintainer's
+   decision** - decorative, the day number carries the date. See the note
+   at `FONT_SIZE_ORD` in `config_bw.h`.
+   Smoke test: the real `handwritten.c` compiled with `-DPBL_BW` against the
+   stub and `generated_bw.h` under `-Werror` and ASAN; every layout check
+   passed at the x0.72 constants, and the only failures (11) were the palette
+   test, which still feeds Emery's 16-level palette - a B/W palette test is
+   Phase 3. Emery `run.sh`: 0 failures. Original plan for this phase:
+   `SCREEN_W`/`H` from `PBL_DISPLAY_WIDTH`/`HEIGHT`; a
    per-platform block in `config.h` for font sizes, `REL_TOP`,
    `DATE_BASELINE`, `MARGIN`, `INDENT`, `ROW_GAP`, `ORD_RISE`, offsets and
    `WRITE_SPEED` (~190 px/s keeps the reveal's duration). A B/W branch in
    `tint()`. `targetPlatforms` gains `flint` and `diorite`, edited in place.
    Settings page: colour pickers replaced by the two polarities on B/W,
    message keys unchanged (append-only, §CLAUDE.md rule 6).
-3. **Verification.** `run.sh` builds and sweeps once per platform; every
+3. **Verification — mostly done (Dec 2026).** `run.sh` now builds the real
+   `handwritten.c` twice, the second time with `-DPBL_BW` against
+   `generated_bw.h`, and every check runs on 144x168 (0 failures both). The
+   stub hands out what the SDK produced on the emulator for B/W (2BitPalette:
+   clear, black, white, clear; sentinel beyond), and can swap black/white to
+   prove decode-by-colour. New B/W checks: the palette (8 cases x 2 orders:
+   word exactly the ink, outline only for dark ink at >= `BW_BOLD_FROM`, no
+   write past the palette) and `BwScheme` routing (both ways on B/W, ignored
+   on Emery). Proven by injection: decode by index, assume 16 entries, bold
+   on light ink, threshold off by one, outline never inked, scheme
+   inverted, scheme read on Emery, B/W skipping its own tint - each fails,
+   each compiled (two first-attempt injections did not, and were redone).
+   The settings page's reachability table is written per screen and
+   `run.sh` requires the two to be identical (one page serves every watch);
+   that comparison is a `cmp` and was not separately injected.
+   `mock_sweep.py --bw [--bow]` renders 144x168 into `shots-mock*-bw*/`;
+   Emery's 151 mock shots are byte-identical between the old and new script.
+   Still to do: `preview_offset.py`, `inspect_failures.py`, `sweep.sh`,
+   `check_shots.py` assume Emery; a `diorite` emulator check; RAM figures.
+   Original plan: `run.sh` builds and sweeps once per platform; every
    check runs against the B/W numbers, the palette test gets a B/W version,
    new checks proved by injection. `mock_sweep.py`, `preview_offset.py`,
    `inspect_failures.py`, `sweep.sh`, `check_shots.py` take a platform

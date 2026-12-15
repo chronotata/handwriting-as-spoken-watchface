@@ -39,3 +39,10 @@ shots-offset-preview/
 
 # Phase 0 flint spike output (flint-spike/spike.py). Regenerated on demand.
 flint-spike/out/
+
+# Written by the B/W pass of tools/test/run.sh; deleted when it matches.
+tools/test/reachability_bw.json
+
+# Left behind when a pebble command is run in the git folder rather than the
+# build folder. tools/sync.sh already excludes it.
+.lock-waf*

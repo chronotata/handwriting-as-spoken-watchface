@@ -24,7 +24,13 @@
 #include <string.h>
 #include <limits.h>
 
-#include "generated.h"   /* RESOURCE_ID_*, WORD_INK[] - written by tune.py */
+/* RESOURCE_ID_*, WORD_INK[] - written by tune.py, one per kind of screen.
+ * run.sh builds this file twice, the second time with -DPBL_BW. */
+#if defined(PBL_BW)
+#include "generated_bw.h"
+#else
+#include "generated.h"
+#endif
 
 /* handwritten.c owns main(); the harness needs its own. */
 #define main watchface_main
@@ -587,6 +593,66 @@ static void check_palette_for(GColor paper, GColor ink, bool dark_ink,
   drop_all_bitmaps();
 }
 
+#if defined(PBL_BW)
+/*
+ * The black-and-white palette: three colours, decoded by colour (see
+ * tint_bw()). Every case is asserted on all four real entries AND on the
+ * sentinel beyond them, so a tint that walks off a 2BitPalette fails here.
+ */
+static void check_palette_bw_for(GColor paper, GColor ink, uint8_t weight,
+                                 bool want_ring, const char *why) {
+  char buf[190];
+  s_settings.paper = paper;
+  s_settings.ink = ink;
+  s_settings.stroke_weight = weight;
+  for (int swap = 0; swap <= 1; swap++) {
+    g_stub_bw_swap = swap;
+    drop_all_bitmaps();
+    GBitmap *b = bitmap_for(W_THREE);
+    GColor *pal = gbitmap_get_palette(b);
+    /* Where the word and the outline landed in THIS ordering. */
+    const int word = swap ? 2 : 1, ring = swap ? 1 : 2;
+    snprintf(buf, sizeof(buf), "%s, weight %d, %s order", why, weight,
+             swap ? "white-first" : "black-first");
+    CHECK(pal[0].a == 0 && pal[3].a == 0,
+          "a clear palette entry was not left clear", 0, 0, buf);
+    CHECK(pal[word].argb == ink.argb,
+          "the word is not drawn in exactly the ink", 0, 0, buf);
+    if (want_ring) {
+      CHECK(pal[ring].argb == ink.argb,
+            "the bold outline is not inked", 0, 0, buf);
+    } else {
+      CHECK(pal[ring].a == 0, "the bold outline is visible", 0, 0, buf);
+    }
+    for (int i = 4; i < 16; i++) {
+      CHECK(pal[i].argb == STUB_PAL_SENTINEL.argb,
+            "tint wrote past the end of a 2BitPalette", 0, 0, buf);
+    }
+  }
+  g_stub_bw_swap = false;
+  drop_all_bitmaps();
+}
+
+static void check_palette(void) {
+  const uint8_t weight = s_settings.stroke_weight;
+  const GColor B = GColorBlack, W = GColorWhite;
+  /* White on black never inks the outline, at any weight. */
+  check_palette_bw_for(B, W, DEFAULT_STROKE_WEIGHT, false, "white on black");
+  check_palette_bw_for(B, W, STROKE_WEIGHT_MAX, false, "white on black");
+  /* Black on white: Bold from BW_BOLD_FROM up, Regular below it. The edges
+   * of the threshold are the cases worth pinning. */
+  check_palette_bw_for(W, B, DEFAULT_STROKE_WEIGHT, true, "black on white");
+  check_palette_bw_for(W, B, BW_BOLD_FROM, true, "black on white");
+  check_palette_bw_for(W, B, BW_BOLD_FROM - 1, false, "black on white");
+  check_palette_bw_for(W, B, 0, false, "black on white");
+  /* The phone's two choices, by value. */
+  check_palette_bw_for(W, B, 10, true, "black on white, Bold");
+  check_palette_bw_for(W, B, 0, false, "black on white, Regular");
+  s_settings.stroke_weight = weight;
+  drop_all_bitmaps();
+  printf("  palette schemes      8 (black and white), both orderings\n");
+}
+#else
 static void check_palette(void) {
   const uint8_t weight = s_settings.stroke_weight;
   s_settings.stroke_weight = DEFAULT_STROKE_WEIGHT;
@@ -610,6 +676,7 @@ static void check_palette(void) {
   drop_all_bitmaps();
   printf("  palette schemes      5\n");
 }
+#endif
 
 /*
  * THE BLOCK LEVER moves the phrase and nothing else.
@@ -1008,7 +1075,13 @@ static const char *const kRowKey[ROW_COUNT] = {
 };
 
 static void emit_reachability(void) {
+  /* Written per screen; run.sh requires the two to be identical, because
+   * the settings page's greying is one table shared by every watch. */
+#if defined(PBL_BW)
+  FILE *out = fopen("reachability_bw.json", "w");
+#else
   FILE *out = fopen("reachability.json", "w");
+#endif
   if (!out) {
     printf("  reachability         COULD NOT WRITE reachability.json\n");
     CHECK(false, "reachability.json could not be written", 0, 0,
@@ -2038,6 +2111,28 @@ static void check_message_routing(void) {
   send_setting(MESSAGE_KEY_ShowDate, 0);
   CHECK(!s_settings.show_date, "ShowDate did not arrive", 0, 0, "");
 
+  /* The B/W colour choice. On B/W it sets paper AND ink, both ways round;
+   * on a colour watch it must do nothing at all, since only the B/W page
+   * sends it and the pickers own the colours there. */
+  settings_defaults();
+#if defined(PBL_BW)
+  send_setting_str(MESSAGE_KEY_BwScheme, "1");
+  CHECK(s_settings.paper.argb == GColorWhite.argb &&
+        s_settings.ink.argb == GColorBlack.argb,
+        "BwScheme 1 did not give black on white", 0, 0, "");
+  send_setting_str(MESSAGE_KEY_BwScheme, "0");
+  CHECK(s_settings.paper.argb == GColorBlack.argb &&
+        s_settings.ink.argb == GColorWhite.argb,
+        "BwScheme 0 did not give white on black", 0, 0, "");
+#else
+  {
+    const GColor p = s_settings.paper, i = s_settings.ink;
+    send_setting_str(MESSAGE_KEY_BwScheme, "1");
+    CHECK(s_settings.paper.argb == p.argb && s_settings.ink.argb == i.argb,
+          "BwScheme changed the colours on a colour watch", 0, 0, "");
+  }
+#endif
+
   /* Out of range must still be clamped on the way in. */
   settings_defaults();
   send_setting(MESSAGE_KEY_OffHour, 999);
@@ -2046,7 +2141,7 @@ static void check_message_routing(void) {
 
   settings_defaults();
   drop_all_bitmaps();
-  printf("  message routing      %d keys\n", n + 5);
+  printf("  message routing      %d keys\n", n + 6);
 }
 
 /* ------------------------------------------------------------------ */
