@@ -20,7 +20,8 @@ native to the Pebble Time 2 (Emery, 200×228):
 1. Speaks the time as it's said — *"quarter past three"*, *"twenty-nine
    minutes to midnight"* — not read off the digits.
 2. Adds a date line.
-3. Targets Emery only for now; other platforms deferred.
+3. Targets Emery, and since 1.4.0 the black-and-white Pebble 2 Duo (flint)
+   and Pebble 2 (diorite) at 144×168 - see §8.
 
 ---
 
@@ -867,7 +868,13 @@ Phases:
    `inspect_failures.py`, `sweep.sh`, `check_shots.py` take a platform
    instead of assuming 200×228. Then emulator (`--emulator flint`) and the
    real Duo; tune offsets on the wrist and bake them into flint's block.
-4. **Release.** Redraw what fails by eye; 144×168 store screenshots and GIF;
+4. **Release — prepared (Dec 2026).** Version 1.4.0 (package.json and
+   package-lock.json). Store screenshots for flint/diorite in `store/bw/`,
+   made with `mock_sweep.py --bw` - which reproduced the real flint
+   emulator screenshot with zero differing pixels, so on B/W the mock IS
+   the screen. Same four moments as Emery's set (16 Nov 2026) plus one black
+   on white. Description and README name all three watches. No flint write-on
+   GIF yet (optional). Original plan: Redraw what fails by eye; 144×168 store screenshots and GIF;
    B/W launcher icon if needed; **1.4.0** (minor, so existing installs are
    offered it); update §1, this list, and UPGRADING.md.
 

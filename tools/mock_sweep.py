@@ -346,6 +346,9 @@ def main():
     ap.add_argument("--bw", action="store_true",
                     help="the black-and-white watches (Pebble 2 Duo, "
                          "Pebble 2) at 144x168; folders get a -bw suffix")
+    ap.add_argument("--date", default=None,
+                    help="the date for times named on the command line "
+                         "(default SWEEP_DATE from date_sweep.sh)")
     ap.add_argument("--bow", action="store_true",
                     help="black ink on white paper (default white on black)")
     args = ap.parse_args()
@@ -376,7 +379,7 @@ def main():
         if cc.returncode:
             sys.exit("could not build tools/test/dump_layout.c:\n" + cc.stderr)
 
-        on = sh_default("SWEEP_DATE", "2026-08-22")
+        on = args.date or sh_default("SWEEP_DATE", "2026-08-22")
         want = [a for a in args.what]
         named_d = [a for a in want if re.fullmatch(r"\d{4}-\d\d-\d\d", a)]
         named_t = [a for a in want if re.fullmatch(r"\d\d?:\d\d", a)]

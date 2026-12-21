@@ -1,8 +1,11 @@
 # CLAUDE.md — working on Handwritten As Spoken
 
-A Pebble Time 2 (emery, 200×228) watchface that tells the time the way it is
-said — *"quarter past three"* — with every word drawn by hand. **Published**
-on the Pebble appstore as 1.3.1:
+A Pebble watchface that tells the time the way it is said — *"quarter past
+three"* — with every word drawn by hand. Built for the Pebble Time 2 (emery,
+200×228, colour) and, since 1.4.0, the Pebble 2 Duo and Pebble 2 (flint,
+diorite: 144×168, black and white - `config_bw.h`, `geometry_bw.h`, the
+`~bw` images; CONTEXT.md §8 has the whole story). **Published** on the
+Pebble appstore (1.4.0 adds the black-and-white watches):
 https://apps.repebble.com/e6bd4067de2549e2bdc4d10f
 
 ## Read these first
