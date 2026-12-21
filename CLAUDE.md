@@ -1,8 +1,11 @@
 # CLAUDE.md — working on Handwritten As Spoken
 
-A Pebble Time 2 (emery, 200×228) watchface that tells the time the way it is
-said — *"quarter past three"* — with every word drawn by hand. **Published**
-on the Pebble appstore as 1.3.1:
+A Pebble watchface that tells the time the way it is said — *"quarter past
+three"* — with every word drawn by hand. Built for the Pebble Time 2 (emery,
+200×228, colour) and, since 1.4.0, the Pebble 2 Duo and Pebble 2 (flint,
+diorite: 144×168, black and white - `config_bw.h`, `geometry_bw.h`, the
+`~bw` images; CONTEXT.md §8 has the whole story). **Published** on the
+Pebble appstore (1.4.0 adds the black-and-white watches):
 https://apps.repebble.com/e6bd4067de2549e2bdc4d10f
 
 ## Read these first
@@ -20,7 +23,9 @@ line. Read them before "simplifying" anything.
 
 **1. Generated files come from the maintainer's machine only.**
 `tools/tune.py` writes `src/c/geometry.h`, `tools/test/generated.h`,
-`resources/images/w_*.png` and the media list in `package.json`. It
+`resources/images/w_*.png` and the media list in `package.json` - and, for
+the black-and-white watches, `src/c/geometry_bw.h`,
+`tools/test/generated_bw.h` and `resources/images/w_*~bw.png`. It
 rasterises a TTF, and FreeType differs by a pixel between machines (the DATE
 box measures 28px on the maintainer's, 29px elsewhere). Do **not** run
 `tune.py` and leave its output in the tree from any other environment. Edit

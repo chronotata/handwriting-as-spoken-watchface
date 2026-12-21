@@ -56,6 +56,35 @@ gcc -std=c11 -I. \
 
 ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 "$OUT/harness"
 
+# The black-and-white watches - Pebble 2 Duo (flint) and Pebble 2 (diorite).
+# The SAME handwritten.c, built the way the SDK builds it for them: PBL_BW
+# set, so config.h pulls in config_bw.h and the geometry is geometry_bw.h.
+# Every check above runs again on 144x168, plus the B/W palette and the
+# BwScheme key in place of their colour versions.
+if [ -f generated_bw.h ]; then
+  echo ""
+  echo "== black and white: Pebble 2 Duo (flint), Pebble 2 (diorite) =="
+  gcc -std=c11 -I. -DPBL_BW \
+      -Wall -Wextra -Werror \
+      -Wno-unused-function -Wno-unused-parameter \
+      -fsanitize=address,undefined \
+      -fno-omit-frame-pointer \
+      -g -O1 \
+      -o "$OUT/harness_bw" harness.c stub.c
+  ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 "$OUT/harness_bw"
+
+  # One settings page serves every watch, so which controls it greys out
+  # must not depend on the screen. If this ever fails, a layout rule differs
+  # between the two in a way the page cannot express.
+  if ! cmp -s reachability.json reachability_bw.json; then
+    echo "FAIL: the settings page's reachability differs between Emery and" >&2
+    echo "      black and white - see reachability_bw.json" >&2
+    exit 1
+  fi
+  rm -f reachability_bw.json
+  echo "  reachability         identical on both screens"
+fi
+
 # The settings page is JavaScript running in the phone's browser, so it needs
 # a different runner. Node is NOT a build dependency of this project and must
 # not become one - if it is absent, say so and carry on rather than failing.

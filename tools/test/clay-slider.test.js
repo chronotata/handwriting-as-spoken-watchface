@@ -100,7 +100,10 @@ var items = {
   Rounding: makeItem('0'),
   MinutesText: makeItem('0'),
   ShowDate: makeItem(true, 'toggle'),
-  PaperColor: makeItem('000000', 'color')
+  PaperColor: makeItem('000000', 'color'),
+  /* The black-and-white watches' single colour choice. Outside the
+   * collapsible section, so it must never be hidden. */
+  BwScheme: makeItem('0')
 };
 /* Every row lever is a slider; DateFormat, the one non-lever the table
  * governs, is a select - which matters to the collapse checks below, since
@@ -117,7 +120,10 @@ Object.keys(REACH).forEach(function (cell) {
  * has no messageKey on purpose, and the help text it hides. */
 var byId = {
   showFineTuning: makeItem(false, 'toggle'),
-  fineTuningHelp: makeItem('', 'text')
+  fineTuningHelp: makeItem('', 'text'),
+  /* The B/W stroke weight: a SELECT inside the collapsible section, so the
+   * by-type sweep cannot find it and it has to be collapsed by id. */
+  bwStrokeWeight: makeItem('10')
 };
 
 /* Boot it exactly as Clay does: call with clayConfig as `this`, which
@@ -434,11 +440,15 @@ check('fine tuning opens collapsed: every slider hidden',
 check('fine tuning opens collapsed: its help text hidden',
       !byId.fineTuningHelp.visible);
 check('the toggle itself stays visible', byId.showFineTuning.visible);
+check('fine tuning opens collapsed: the B/W stroke weight hidden',
+      !byId.bwStrokeWeight.visible);
 
 byId.showFineTuning.set(true);
 check('switching it on shows every slider',
       sliders.every(function (s) { return s.visible; }));
 check('switching it on shows the help text', byId.fineTuningHelp.visible);
+check('switching it on shows the B/W stroke weight',
+      byId.bwStrokeWeight.visible);
 
 byId.showFineTuning.set(false);
 check('switching it off hides them again',
@@ -448,7 +458,7 @@ check('switching it off hides them again',
 check('controls outside the section are never hidden',
       items.Rounding.visible && items.MinutesText.visible &&
       items.ShowDate.visible && items.PaperColor.visible &&
-      items.DateFormat.visible);
+      items.DateFormat.visible && items.BwScheme.visible);
 
 /* Hiding and greying are separate. Reveal the section in a mode that greys
  * the hedge levers, and they must come back visible AND still greyed. */

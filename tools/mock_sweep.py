@@ -87,10 +87,25 @@ CONFIG = ROOT / "src" / "c" / "config.h"
 SWEEP = ROOT / "tools" / "date_sweep.sh"
 IMGDIR = ROOT / "resources" / "images"
 OUT = ROOT / "shots-mock"
+CONFIG_BW = ROOT / "src" / "c" / "config_bw.h"
+
+# Set by --bw: render the black-and-white watches (Pebble 2 Duo, Pebble 2)
+# instead of Emery. Everything that differs follows from it - config_bw.h
+# read before config.h, generated_bw.h, the "~bw" images, dump_layout built
+# with -DPBL_BW exactly as the SDK builds for them, and "-bw" on every output
+# folder so the two never mix.
+BW = False
 
 
 def cfg(name, default=None):
-    m = re.search(r"^#define %s\s+(\d+)" % name, CONFIG.read_text(), re.M)
+    # On B/W, config_bw.h overrides config.h exactly as the C preprocessor
+    # sees it (config.h includes it last), so it is searched first.
+    texts = ([CONFIG_BW.read_text()] if BW else []) + [CONFIG.read_text()]
+    m = None
+    for text in texts:
+        m = re.search(r"^#define %s\s+(-?\d+)" % name, text, re.M)
+        if m:
+            break
     if not m:
         if default is None:
             sys.exit("no #define %s in src/c/config.h" % name)
@@ -105,8 +120,9 @@ def resource_map():
     and a rectangle - so nothing here needs to know about typefaces, words,
     or which table row was chosen. The id is the answer to all of that.
     """
+    gen = TESTDIR / ("generated_bw.h" if BW else "generated.h")
     ids = re.findall(r"^#define RESOURCE_ID_(\w+)\s+(\d+)",
-                     (TESTDIR / "generated.h").read_text(), re.M)
+                     gen.read_text(), re.M)
     if not ids:
         sys.exit("no RESOURCE_ID_* in tools/test/generated.h - run tune.py")
     return {int(v): ("h_" + n[2:] if n.startswith("H_") else n).lower()
@@ -207,20 +223,30 @@ def render(draws, res, paper, ink, ring_top, cache):
     canvas = Image.new("RGB", (w, h), paper)
     px = canvas.load()
 
-    # Mirrors tint(): level 0 is transparent, 1..BOLD_RING_TOP are the
-    # emboldening outline (paper unless the ink is the darker of the two),
-    # and the rest blend from paper to ink. See tune.py's to_palette for
-    # where the levels come from - the PNG's palette INDEX is the level.
-    dark_ink = sum(ink) < sum(paper)
-    ramp = []
-    for lvl in range(16):
-        if lvl == 0 or (lvl <= ring_top and not dark_ink):
-            ramp.append(None)
-            continue
-        use = ring_top if (lvl <= ring_top and dark_ink) else lvl
-        ramp.append(tuple(
-            two_bit((p * (15 - use) + i * use) / 15.0)
-            for p, i in zip(paper, ink)))
+    if BW:
+        # Mirrors tint_bw(): index 0 clear, 1 the bolder outline (inked only
+        # for dark ink at the default weight, which is Bold), 2 the word.
+        # These are tune.py's indices in the source PNG; the SDK reorders
+        # them on the watch, which is why the C decodes by colour.
+        dark_ink = sum(ink) < sum(paper)
+        ramp = [None, ink if dark_ink else None, ink] + [None] * 253
+        tag = "~bw"
+    else:
+        tag = ""
+        # Mirrors tint(): level 0 is transparent, 1..BOLD_RING_TOP are the
+        # emboldening outline (paper unless the ink is the darker of the two),
+        # and the rest blend from paper to ink. See tune.py's to_palette for
+        # where the levels come from - the PNG's palette INDEX is the level.
+        dark_ink = sum(ink) < sum(paper)
+        ramp = []
+        for lvl in range(16):
+            if lvl == 0 or (lvl <= ring_top and not dark_ink):
+                ramp.append(None)
+                continue
+            use = ring_top if (lvl <= ring_top and dark_ink) else lvl
+            ramp.append(tuple(
+                two_bit((p * (15 - use) + i * use) / 15.0)
+                for p, i in zip(paper, ink)))
 
     for rid, x, top, dw, dh in draws:
         stem = res.get(rid)
@@ -228,7 +254,7 @@ def render(draws, res, paper, ink, ring_top, cache):
             sys.exit("draw of unknown resource id %d - "
                      "generated.h and the binary disagree" % rid)
         if stem not in cache:
-            im = Image.open(IMGDIR / ("%s.png" % stem))
+            im = Image.open(IMGDIR / ("%s%s.png" % (stem, tag)))
             if im.mode != "P":
                 sys.exit("%s.png is not palettised - re-run tools/tune.py"
                          % stem)
@@ -317,7 +343,19 @@ def main():
                          "folder, instead of one folder from the flags")
     ap.add_argument("--out", default=None,
                     help="folder to write to (default shots-mock)")
+    ap.add_argument("--bw", action="store_true",
+                    help="the black-and-white watches (Pebble 2 Duo, "
+                         "Pebble 2) at 144x168; folders get a -bw suffix")
+    ap.add_argument("--date", default=None,
+                    help="the date for times named on the command line "
+                         "(default SWEEP_DATE from date_sweep.sh)")
+    ap.add_argument("--bow", action="store_true",
+                    help="black ink on white paper (default white on black)")
     args = ap.parse_args()
+    global BW
+    BW = args.bw
+    if BW and not (TESTDIR / "generated_bw.h").exists():
+        sys.exit("no tools/test/generated_bw.h - run python3 tools/tune.py")
 
     if args.families and (args.rounding is not None or
                           args.minutes is not None or args.out):
@@ -333,14 +371,15 @@ def main():
     try:
         exe = tmp / "dump_layout"
         cc = subprocess.run(
-            ["gcc", "-std=c11", "-I.", "-Wall", "-Wno-unused-function",
+            ["gcc", "-std=c11", "-I."] + (["-DPBL_BW"] if BW else []) +
+            ["-Wall", "-Wno-unused-function",
              "-Wno-unused-parameter", "-O1", "-o", str(exe),
              "dump_layout.c", "stub.c"],
             cwd=TESTDIR, capture_output=True, text=True)
         if cc.returncode:
             sys.exit("could not build tools/test/dump_layout.c:\n" + cc.stderr)
 
-        on = sh_default("SWEEP_DATE", "2026-08-22")
+        on = args.date or sh_default("SWEEP_DATE", "2026-08-22")
         want = [a for a in args.what]
         named_d = [a for a in want if re.fullmatch(r"\d{4}-\d\d-\d\d", a)]
         named_t = [a for a in want if re.fullmatch(r"\d\d?:\d\d", a)]
@@ -373,6 +412,8 @@ def main():
         res = resource_map()
         ring_top = cfg("BOLD_RING_TOP", 2)
         paper, ink = (0, 0, 0), (255, 255, 255)
+        if args.bow:
+            paper, ink = ink, paper
         # Shared across families: the bitmaps do not depend on the settings,
         # only on which of them each family asks for.
         cache = {}
@@ -384,6 +425,10 @@ def main():
 
         for job in jobs:
             folder, rounding, minutes = job[0], job[1], job[2]
+            if BW and not args.out:
+                folder += "-bw"
+            if args.bow and not args.out:
+                folder += "-bow"
             note = job[3] if len(job) > 3 else None
             out = ROOT / folder
 

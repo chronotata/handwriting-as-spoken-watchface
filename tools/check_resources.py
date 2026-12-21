@@ -35,6 +35,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 GEOM = ROOT / "src" / "c" / "geometry.h"
+# The black-and-white watches. Same check, against the "~bw" image variants.
+GEOM_BW = ROOT / "src" / "c" / "geometry_bw.h"
 IMGDIR = ROOT / "resources" / "images"
 
 
@@ -48,14 +50,28 @@ def png_size(path):
 def main():
     if not GEOM.exists():
         sys.exit("src/c/geometry.h is missing - run tools/tune.py")
-    text = GEOM.read_text()
+    status = check(GEOM, "")
+    if GEOM_BW.exists():
+        if "#error" in GEOM_BW.read_text():
+            print("src/c/geometry_bw.h is unfinished - it #errors until the "
+                  "B/W handwriting is cut:\n"
+                  "    python3 tools/extract_handwriting.py\n"
+                  "    python3 tools/tune.py", file=sys.stderr)
+            return 1
+        status = check(GEOM_BW, "~bw") or status
+    return status
+
+
+def check(geom, tag):
+    """One geometry file against its images. tag is "" or "~bw"."""
+    text = geom.read_text()
 
     # Both typefaces. The font's rows name W_*, the handwriting's H_*, and
     # an undrawn word repeats its font row - so the same resource can appear
     # twice and be checked twice, which costs nothing.
     rows = re.findall(r"\{RESOURCE_ID_(\w+),\s*(\d+),\s*(\d+),\s*(\d+)\}", text)
     if not rows:
-        sys.exit("no WORDS[] rows in geometry.h - run tools/tune.py")
+        sys.exit("no WORDS[] rows in %s - run tools/tune.py" % geom.name)
 
     problems, checked = [], set()
     for name, w, h, _base in rows:
@@ -64,7 +80,7 @@ def main():
         if key in checked:
             continue
         checked.add(key)
-        path = IMGDIR / ("%s.png" % stem)
+        path = IMGDIR / ("%s%s.png" % (stem, tag))
         if not path.exists():
             problems.append("  %-16s declared %sx%s, but %s is missing"
                             % (stem, w, h, path.name))
@@ -75,7 +91,7 @@ def main():
                             % (stem, w, h, aw, ah))
 
     if problems:
-        print("geometry.h does not match the images on disk:\n"
+        print("%s does not match the images on disk:\n" % geom.name
               + "\n".join(sorted(problems)), file=sys.stderr)
         print("\nA bitmap drawn into a rect that is not its own size repeats "
               "to fill it, so\nthis shows up as smeared or doubled letters "
@@ -100,8 +116,8 @@ def main():
                   file=sys.stderr)
         return 1
 
-    print("  resources            %d word images match geometry.h"
-          % len(checked))
+    print("  resources            %d word images match %s"
+          % (len(checked), geom.name))
     return 0
 
 

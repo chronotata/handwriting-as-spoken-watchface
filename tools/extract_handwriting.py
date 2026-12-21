@@ -89,6 +89,7 @@ INK = ROOT / "handwriting-templates" / "ink"
 IMGDIR = ROOT / "resources" / "images"
 MANIFEST = ROOT / "handwriting-templates" / "out" / "manifest.json"
 GEOM = ROOT / "src" / "c" / "geometry.h"
+INDEX_BW = INK / "index_bw.json"
 
 # The same stretch tune.py applies to the font, and for the same reason: the
 # supersampled edge needs pulling back to something with a definite edge, or
@@ -102,7 +103,7 @@ INK_LO, INK_HI = tune.INK_LO, tune.INK_HI
 EDGE = 40
 
 
-def family_boxes():
+def family_boxes(geom=GEOM):
     """The canvas each family uses, read back out of geometry.h.
 
     Deliberately NOT recomputed from the handwriting. The boxes are the
@@ -110,16 +111,16 @@ def family_boxes():
     fixed is what lets the two typefaces be swapped on the watch without a
     single word moving - which is the entire point of keeping both.
     """
-    if not GEOM.exists():
-        sys.exit("src/c/geometry.h is missing - run tools/tune.py first")
-    text = GEOM.read_text()
+    if not geom.exists():
+        sys.exit("src/c/%s is missing - run tools/tune.py first" % geom.name)
+    text = geom.read_text()
     out = {}
     import re
     for fam in ("TIME", "SOLO", "MINS", "DATE", "ORD", "HEDGE"):
         h = re.search(r"^#define %s_BOX_H\s+(\d+)" % fam, text, re.M)
         b = re.search(r"^#define %s_BOX_BASE\s+(\d+)" % fam, text, re.M)
         if not h or not b:
-            sys.exit("geometry.h has no %s box - run tools/tune.py" % fam)
+            sys.exit("%s has no %s box - run tools/tune.py" % (geom.name, fam))
         out[fam] = (int(h.group(1)), int(b.group(1)))
     return out
 
@@ -292,6 +293,105 @@ def extract(alpha, entry, box_h, box_base):
     }
 
 
+# ---------------------------------------------------------------------- #
+# The black-and-white watches (Pebble 2 Duo, Pebble 2)                    #
+# ---------------------------------------------------------------------- #
+#
+# The same ink, cut a second time for a 144x168 screen at one bit per pixel.
+# See bw_pass() in tools/tune.py for the image format and why it differs.
+#
+# The Emery cut above is untouched. This runs after it, over the same
+# pages, and writes only "~bw" files and index_bw.json.
+#
+# SCALE. A word is drawn at scale S against Emery's font size, so against
+# the B/W font size the same drawing is at S x (Emery size / B/W size). That
+# is not an integer, so the band cannot be a whole number of page rows; the
+# reduction takes the band as a FRACTIONAL box instead, which keeps the
+# baseline exactly where geometry_bw.h puts it rather than rounding it to
+# the nearest page row.
+
+
+def bw_ratios():
+    """-> {family: Emery font size / B/W font size}, or None if no B/W."""
+    if not tune.CONFIG_BW.exists():
+        return None
+    emery, bw = tune.read_sizes(tune.CONFIG), tune.read_sizes(tune.CONFIG_BW)
+    return {f: emery[f] / bw[f] for f in emery}
+
+
+def extract_bw(alpha, entry, box_h, box_base, ratio):
+    """One word for B/W: -> (coverage image, report) or (None, None)."""
+    bx, by, bw, bh = entry["box"]
+    scale = entry["scale"] * ratio
+    name = entry["word"]
+
+    base_page = by + entry["baseline"]
+    band_top = base_page - box_base * scale
+    band_bot = band_top + box_h * scale
+
+    pad = box_h * scale
+    y0 = max(0, int(min(by, band_top) - pad))
+    y1 = min(alpha.height, int(max(by + bh, band_bot) + pad) + 1)
+    region = alpha.crop((bx, y0, bx + bw, y1))
+    if sum(region.histogram()[129:]) < 200:
+        return None, None
+    if band_top < y0 or band_bot > y1:
+        sys.exit("%s: the B/W canvas band runs off the page." % name)
+
+    ink = region.point(lambda v: 255 if v > EDGE else 0)
+    inband = ink.crop((0, int(band_top - y0), ink.width,
+                       int(band_bot - y0 + 0.999))).getbbox()
+    if inband is None:
+        return None, None
+    left, right = inband[0], inband[2]
+
+    # Area-averaging, from a fractional box: the band's exact top and bottom.
+    img = region.resize((max(1, round((right - left) / scale)), box_h),
+                        Image.BOX,
+                        box=(left, band_top - y0, right, band_bot - y0))
+
+    seen = img.point(lambda v: 255 if v >= tune.BW_RING else 0).getbbox()
+    asc = box_base - seen[1] if seen else 0
+    desc = seen[3] - box_base if seen else 0
+    return img, {
+        "anchor": "baseline",
+        "word": name, "family": entry["family"],
+        "w": img.width, "h": img.height, "base": box_base,
+        "asc": asc, "desc": desc,
+        "scale": round(scale, 4),
+    }
+
+
+def write_bw(found_bw, reports_bw):
+    """Write the B/W images and their index, and prune stale ones."""
+    total = 0
+    for word, img in sorted(found_bw.items()):
+        stem = "h_" + (word[2:] if word.startswith("w_") else word)
+        path = IMGDIR / ("%s%s.png" % (stem, tune.BW_TAG))
+        tune.to_palette_bw(img).save(path, transparency=0)
+        total += path.stat().st_size
+    keep = {"h_" + (w[2:] if w.startswith("w_") else w) + tune.BW_TAG
+            for w in found_bw}
+    stuck = []
+    for stale in sorted(IMGDIR.glob("h_*%s.png" % tune.BW_TAG)):
+        if stale.stem in keep:
+            continue
+        try:
+            stale.unlink()
+            print("  removed %s (no longer drawn)" % stale.name)
+        except OSError:
+            stuck.append(stale.name)
+    if stuck:
+        print("could not delete %d stale B/W image(s): %s"
+              % (len(stuck), " ".join(stuck)))
+    reports_bw.sort(key=lambda r: r["word"])
+    INDEX_BW.write_text(json.dumps(reports_bw, indent=1) + "\n")
+    print("\n%d words for the black-and-white watches, %.1f kB "
+          "-> resources/images/h_*%s.png"
+          % (len(found_bw), total / 1024, tune.BW_TAG))
+    print("index -> handwriting-templates/ink/index_bw.json")
+
+
 def main():
     if not shutil.which("pdfimages"):
         sys.exit("pdfimages is required to read the annotation layer out of "
@@ -303,6 +403,19 @@ def main():
     for e in entries:
         by_cell.setdefault((e["family"], e["page"]), []).append(e)
     boxes = family_boxes()
+
+    # The B/W cut needs geometry_bw.h, which tune.py writes. On a fresh tree
+    # it does not exist yet - say so and cut Emery alone.
+    ratios = bw_ratios()
+    boxes_bw = None
+    if ratios is not None:
+        if tune.GEOM_BW.exists():
+            boxes_bw = family_boxes(tune.GEOM_BW)
+        else:
+            print("  no src/c/geometry_bw.h yet - cutting Emery only. Run "
+                  "python3 tools/tune.py,\n  then this again, to cut the "
+                  "black-and-white set.")
+    found_bw, reports_bw = {}, []
 
     # Oldest first, so that when a word appears in more than one export the
     # most recent drawing of it wins. Alphabetical order would have made
@@ -352,6 +465,16 @@ def main():
                 found[e["word"]] = img
                 reports.append(rep)
                 hits += 1
+                if boxes_bw is not None:
+                    bh_, bb_ = boxes_bw[fam]
+                    img_bw, rep_bw = extract_bw(alpha, e, bh_, bb_,
+                                                ratios[fam])
+                    if img_bw is not None:
+                        rep_bw["source"] = rep["source"]
+                        reports_bw[:] = [r for r in reports_bw
+                                         if r["word"] != e["word"]]
+                        reports_bw.append(rep_bw)
+                        found_bw[e["word"]] = img_bw
         print("  %-32s %d words" % (pdf.name, hits))
 
     if unknown:
@@ -379,6 +502,9 @@ def main():
     keep = {"h_" + (w[2:] if w.startswith("w_") else w) for w in found}
     stuck = []
     for stale in sorted(IMGDIR.glob("h_*.png")):
+        # The B/W variants are write_bw()'s to manage.
+        if "~" in stale.name:
+            continue
         if stale.stem in keep:
             continue
         try:
@@ -396,6 +522,9 @@ def main():
 
     reports.sort(key=lambda r: r["word"])
     (INK / "index.json").write_text(json.dumps(reports, indent=1) + "\n")
+
+    if boxes_bw is not None:
+        write_bw(found_bw, reports_bw)
 
     over = [r for r in reports if r["over_top"] > 3 or r["over_bot"] > 3]
     print("\n%-14s %6s %6s %8s   %s"
